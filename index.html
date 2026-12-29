@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>RupeeFlow — Personal AI Expense Tracker</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RupeeFlow" />
+  <meta name="theme-color" content="#312e81" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='55%25' stop-color='%238b5cf6'/%3E%3Cstop offset='100%25' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ctext x='90' y='118' text-anchor='middle' font-family='-apple-system,system-ui,sans-serif' font-size='96' font-weight='800' fill='white'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      background-color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background-color: #09090b;
+        color: #f4f4f5;
+      }
+      .surface-card {
+        background-color: #18181b !important;
+        border-color: #27272a !important;
+      }
+      .surface-muted {
+        background-color: #27272a !important;
+        color: #e4e4e7 !important;
+      }
+      .surface-border {
+        border-color: #27272a !important;
+      }
+      .text-muted {
+        color: #a1a1aa !important;
+      }
+    }
+    /* Animated mesh-like hero gradient */
+    @keyframes meshShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .hero-mesh {
+      background: linear-gradient(125deg, #1e1b4b, #4338ca, #7c3aed, #0284c7, #312e81);
+      background-size: 320% 320%;
+      animation: meshShift 12s ease infinite;
+    }
+    @keyframes cardPop {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-card {
+      animation: cardPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-modal {
+      animation: modalIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 1rem); }
+    .pt-safe { padding-top: max(env(safe-area-inset-top), 0.75rem); }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-24">
+  <!-- App Container -->
+  <div class="max-w-lg mx-auto px-4 pt-safe">
+    <!-- Top Bar -->
+    <header class="flex items-center justify-between py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl hero-mesh flex items-center justify-center shadow-md shadow-indigo-500/25">
+          <span class="text-white font-extrabold text-lg leading-none">₹</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-tight">RupeeFlow</h1>
+          <p class="text-[11px] font-medium text-gray-500 text-muted">PWA • No Developer Mode Needed</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="openSetupBtn" type="button" class="surface-card border border-gray-200 bg-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:bg-gray-50 active:scale-95 transition">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+          <span>Shortcuts</span>
+        </button>
+        <button id="openSmsBtn" type="button" class="bg-indigo-600 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-indigo-500/25 hover:bg-indigo-700 active:scale-95 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Parse SMS</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- View Tabs -->
+    <nav class="surface-card bg-white border border-gray-200/80 p-1 rounded-2xl grid grid-cols-3 gap-1 mb-4 shadow-sm" aria-label="Main navigation">
+      <button type="button" data-tab="dashboard" class="tab-btn py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Overview
+      </button>
+      <button type="button" data-tab="analytics" class="tab-btn py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Analytics
+      </button>
+      <button type="button" data-tab="add" class="tab-btn py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Quick Add
+      </button>
+    </nav>
+
+    <!-- Toast Banner -->
+    <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md bg-gray-900 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 animate-modal">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+      <span id="toastText" class="flex-1"></span>
+    </div>
+
+    <!-- DASHBOARD TAB -->
+    <section id="tab-dashboard" class="tab-panel space-y-4">
+      <!-- Hero Balance Card -->
+      <div class="hero-mesh rounded-[26px] p-5 text-white shadow-xl shadow-indigo-900/25 relative overflow-hidden">
+        <div class="absolute -top-10 -right-10 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="flex items-center justify-between mb-1">
+          <span id="heroLabel" class="text-xs font-medium text-indigo-100">Total Spending</span>
+          <div class="flex items-center gap-1.5">
+            <button id="clearFilterBtn" type="button" class="hidden bg-white/20 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full hover:bg-white/30 transition">
+              Clear Filter
+            </button>
+            <span class="bg-white/15 backdrop-blur-md text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              On-Device
+            </span>
+          </div>
+        </div>
+        <div id="heroTotal" class="text-4xl font-extrabold tracking-tight tabular-nums mt-1 mb-3">₹0</div>
+        <div class="flex items-center justify-between text-xs text-indigo-100/90 pt-3 border-t border-white/15">
+          <div class="flex items-center gap-3">
+            <span id="heroCount" class="font-semibold">0 transactions</span>
+            <span>•</span>
+            <span id="heroCredits" class="text-emerald-300 font-semibold">+₹0 refunds</span>
+          </div>
+          <span id="sampleBadge" class="hidden text-[10px] bg-white/15 px-2 py-0.5 rounded-full">Sample data</span>
+        </div>
+      </div>
+
+      <!-- Compact Category Chart Card -->
+      <div class="surface-card bg-white border border-gray-200/80 rounded-3xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold">Spending Breakdown</h2>
+          <span id="topCatBadge" class="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">All Categories</span>
+        </div>
+        <div class="relative h-48">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div id="categoryChips" class="flex gap-2 overflow-x-auto no-scrollbar pt-3 pb-1"></div>
+      </div>
+
+      <!-- Search + Transactions Header -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold">Recent Transactions</h2>
+          <div class="flex items-center gap-2">
+            <button id="exportCsvBtn" type="button" class="text-[11px] font-semibold text-gray-500 text-muted hover:text-indigo-600 flex items-center gap-1 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+            </button>
+            <button id="openClearBtn" type="button" class="text-[11px] font-semibold text-rose-500 hover:text-rose-600 transition">
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="searchInput" type="search" placeholder="Search merchant, bank, or UPI ref…" class="surface-card w-full bg-white border border-gray-200/80 rounded-2xl pl-10 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition" />
+        </div>
+      </div>
+
+      <!-- Transactions List -->
+      <div id="txList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ANALYTICS TAB -->
+    <section id="tab-analytics" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="surface-card bg-white border border-gray-200/80 rounded-2xl p-4 shadow-sm">
+          <p class="text-[11px] font-semibold text-gray-500 text-muted uppercase tracking-wide">Avg. Expense</p>
+          <p id="statAvg" class="text-2xl font-extrabold mt-1 tabular-nums">₹0</p>
+        </div>
+        <div class="surface-card bg-white border border-gray-200/80 rounded-2xl p-4 shadow-sm">
+          <p class="text-[11px] font-semibold text-gray-500 text-muted uppercase tracking-wide">Biggest Spend</p>
+          <p id="statMax" class="text-2xl font-extrabold mt-1 tabular-nums">₹0</p>
+          <p id="statMaxMerchant" class="text-[11px] text-gray-500 text-muted truncate mt-0.5">—</p>
+        </div>
+      </div>
+
+      <div class="surface-card bg-white border border-gray-200/80 rounded-3xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold">Last 7 Days</h2>
+          <span class="text-[11px] font-medium text-gray-500 text-muted">Daily debit total (₹)</span>
+        </div>
+        <div class="relative h-56">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+
+      <div class="surface-card bg-white border border-gray-200/80 rounded-3xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <h2 class="text-sm font-bold">Smart Spending Insights</h2>
+        </div>
+        <div id="insightsList" class="space-y-2 text-xs leading-relaxed"></div>
+      </div>
+
+      <div class="surface-card bg-white border border-gray-200/80 rounded-3xl p-4 shadow-sm">
+        <h2 class="text-sm font-bold mb-3">Payment Rail Split</h2>
+        <div id="methodSplit" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- QUICK ADD TAB -->
+    <section id="tab-add" class="tab-panel hidden space-y-4">
+      <form id="manualForm" class="surface-card bg-white border border-gray-200/80 rounded-3xl p-5 shadow-sm space-y-4">
+        <h2 class="text-base font-bold">Add Expense or Refund</h2>
+
+        <div class="grid grid-cols-2 gap-2 surface-muted bg-gray-100 p-1 rounded-2xl">
+          <button type="button" data-dir="debit" class="dir-btn py-2 rounded-xl text-xs font-bold bg-white shadow-sm text-gray-900 transition">Expense (-)</button>
+          <button type="button" data-dir="credit" class="dir-btn py-2 rounded-xl text-xs font-bold text-gray-500 transition">Refund (+)</button>
+        </div>
+
+        <div>
+          <label for="mAmount" class="block text-xs font-semibold text-gray-500 text-muted mb-1">Amount (₹)</label>
+          <input id="mAmount" type="number" step="0.01" min="0.01" required placeholder="e.g., 345" class="surface-muted w-full bg-gray-50 border surface-border border-gray-200 rounded-2xl px-4 py-3 text-xl font-bold tabular-nums outline-none focus:ring-2 focus:ring-indigo-500/40" />
+        </div>
+
+        <div>
+          <label for="mMerchant" class="block text-xs font-semibold text-gray-500 text-muted mb-1">Merchant / Note</label>
+          <input id="mMerchant" type="text" required placeholder="e.g., Swiggy, Chai Point, Uber" class="surface-muted w-full bg-gray-50 border surface-border border-gray-200 rounded-2xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="mCategory" class="block text-xs font-semibold text-gray-500 text-muted mb-1">Category</label>
+            <select id="mCategory" class="surface-muted w-full bg-gray-50 border surface-border border-gray-200 rounded-2xl px-3 py-2.5 text-sm outline-none"></select>
+          </div>
+          <div>
+            <label for="mMethod" class="block text-xs font-semibold text-gray-500 text-muted mb-1">Payment Mode</label>
+            <select id="mMethod" class="surface-muted w-full bg-gray-50 border surface-border border-gray-200 rounded-2xl px-3 py-2.5 text-sm outline-none">
+              <option value="UPI">UPI</option>
+              <option value="Credit Card">Credit Card</option>
+              <option value="Debit Card">Debit Card</option>
+              <option value="NetBanking">NetBanking</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="mBank" class="block text-xs font-semibold text-gray-500 text-muted mb-1">Bank / App</label>
+          <input id="mBank" type="text" placeholder="HDFC, SBI, ICICI, GPay…" value="HDFC" class="surface-muted w-full bg-gray-50 border surface-border border-gray-200 rounded-2xl px-4 py-2.5 text-sm outline-none" />
+        </div>
+
+        <button type="submit" class="w-full hero-mesh text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition">
+          Save Transaction
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <!-- SMS PARSER MODAL -->
+  <div id="smsModal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="surface-card bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl animate-modal pb-safe">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5 text-indigo-600"></i>
+          <h3 class="text-base font-bold">Smart Bank SMS Parser</h3>
+        </div>
+        <button id="closeSmsBtn" type="button" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <textarea id="smsInput" rows="4" class="surface-muted w-full bg-gray-50 border surface-border border-gray-200 rounded-2xl p-3.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" placeholder="Paste any Indian bank or UPI SMS alert here…"></textarea>
+      <div class="space-y-1.5">
+        <p class="text-[11px] font-semibold text-gray-500 text-muted uppercase tracking-wide">Try Indian bank samples</p>
+        <div id="sampleSmsBtns" class="flex flex-wrap gap-2"></div>
+      </div>
+      <p id="smsFeedback" class="hidden text-xs font-semibold rounded-xl px-3 py-2"></p>
+      <button id="parseSmsSubmit" type="button" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl shadow-md shadow-indigo-500/25 active:scale-[0.98] transition">
+        Parse & Save Transaction
+      </button>
+    </div>
+  </div>
+
+  <!-- SHORTCUTS SETUP MODAL -->
+  <div id="setupModal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="surface-card bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl animate-modal max-h-[88vh] overflow-y-auto pb-safe">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i>
+          <h3 class="text-base font-bold">Connect iPhone Shortcuts (No Dev Mode)</h3>
+        </div>
+        <button id="closeSetupBtn" type="button" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-gray-600 text-muted leading-relaxed">
+        Host this single HTML file for free (GitHub Pages, Netlify Drop, or Vercel), open it in Safari, and tap <strong>Share → Add to Home Screen</strong>. It launches full-screen on your iPhone with <strong>Developer Mode OFF</strong>.
+      </p>
+      <div class="surface-muted bg-gray-50 border surface-border border-gray-200 rounded-2xl p-3.5 space-y-2">
+        <p class="text-[11px] font-bold uppercase tracking-wide text-indigo-600">How Shortcuts sends SMS alerts here</p>
+        <ol class="text-xs space-y-1.5 list-decimal list-inside text-gray-700 text-muted leading-relaxed">
+          <li>In <strong>Shortcuts → Automation → + → Message</strong>, leave Sender blank and set <strong>Message Contains</strong> to <code>UPI</code> (then repeat for <code>debited</code> and <code>spent</code>).</li>
+          <li>Choose <strong>Run Immediately</strong> → <strong>New Blank Automation</strong>.</li>
+          <li>Add <strong>URL Encode</strong> and pass <code>Shortcut Input</code>.</li>
+          <li>Add <strong>Open URLs</strong> with the link below, replacing the end with your <strong>URL Encoded Text</strong> variable:</li>
+        </ol>
+        <div class="flex items-center gap-2 mt-2">
+          <code id="shortcutUrlPreview" class="text-[11px] bg-gray-900 text-emerald-300 px-3 py-2 rounded-xl flex-1 overflow-x-auto whitespace-nowrap">https://your-site.netlify.app/?sms=</code>
+          <button id="copyUrlBtn" type="button" class="bg-indigo-600 text-white text-xs font-semibold px-3 py-2 rounded-xl shrink-0 active:scale-95 transition">Copy</button>
+        </div>
+      </div>
+      <p class="text-[11px] text-gray-500 text-muted">
+        When that URL opens, RupeeFlow automatically parses the SMS, skips duplicates within 2 minutes, saves it on-device to local storage, and updates your charts.
+      </p>
+    </div>
+  </div>
+
+  <!-- TRANSACTION DETAIL MODAL -->
+  <div id="detailModal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="detailContent" class="surface-card bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl animate-modal pb-safe"></div>
+  </div>
+
+  <!-- CONFIRM CLEAR MODAL -->
+  <div id="clearModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl animate-modal">
+      <h3 class="text-base font-bold">Clear all transactions?</h3>
+      <p class="text-xs text-gray-500 text-muted">This removes all expenses saved in this browser. You can export a CSV backup first.</p>
+      <div class="flex gap-2">
+        <button id="cancelClearBtn" type="button" class="surface-muted flex-1 py-2.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700">Cancel</button>
+        <button id="confirmClearBtn" type="button" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'rupeeflow_pwa_transactions_v1';
+    const SAMPLE_FLAG_KEY = 'rupeeflow_pwa_has_samples_v1';
+
+    const CATEGORIES = {
+      'Food & Dining': { color: '#f97316', bg: 'rgba(249,115,22,0.14)', icon: 'utensils' },
+      'Groceries': { color: '#10b981', bg: 'rgba(16,185,129,0.14)', icon: 'shopping-basket' },
+      'Transport': { color: '#3b82f6', bg: 'rgba(59,130,246,0.14)', icon: 'car' },
+      'Bills & Utilities': { color: '#eab308', bg: 'rgba(234,179,8,0.16)', icon: 'zap' },
+      'Shopping': { color: '#ec4899', bg: 'rgba(236,72,153,0.14)', icon: 'shopping-bag' },
+      'Entertainment': { color: '#8b5cf6', bg: 'rgba(139,92,246,0.14)', icon: 'tv' },
+      'Health': { color: '#ef4444', bg: 'rgba(239,68,68,0.14)', icon: 'heart-pulse' },
+      'Transfers': { color: '#14b8a6', bg: 'rgba(20,184,166,0.14)', icon: 'arrow-left-right' },
+      'Other': { color: '#6366f1', bg: 'rgba(99,102,241,0.14)', icon: 'indian-rupee' }
+    };
+
+    const SAMPLE_SMS = [
+      { label: 'HDFC • Swiggy UPI', text: 'Sent Rs.345.00 from HDFC Bank A/C *4821 to SWIGGY@ICICI via UPI Ref 612948102345 on 29-12-26.' },
+      { label: 'SBI • Uber UPI', text: 'Dear UPI user A/C X9012 debited by INR 180.00 on date 29Dec26 trf to UBER INDIA Refno 436129881012 -SBI' },
+      { label: 'ICICI • Zepto Card', text: 'INR 1,499.00 spent on ICICI Bank Credit Card XX7712 at ZEPTO MARKETPLACE on 29-Dec-26.' },
+      { label: 'Axis • Refund', text: 'Rs. 420.00 credited to Axis Bank A/C *3310 from ZOMATO REFUND via UPI Ref 892011223344.' }
+    ];
+
+    function daysAgo(n, hours = 14) {
+      const d = new Date();
+      d.setDate(d.getDate() - n);
+      d.setHours(hours, 15, 0, 0);
+      return d.toISOString();
+    }
+
+    const INITIAL_SAMPLE_DATA = [
+      { id: 's1', amount: 345, merchant: 'Swiggy', category: 'Food & Dining', paymentMethod: 'UPI', bankName: 'HDFC', upiReference: '612948102345', isDebit: true, timestamp: daysAgo(0, 13), rawAlertText: SAMPLE_SMS[0].text },
+      { id: 's2', amount: 1499, merchant: 'Zepto', category: 'Groceries', paymentMethod: 'Credit Card', bankName: 'ICICI', upiReference: '', isDebit: true, timestamp: daysAgo(1, 19), rawAlertText: SAMPLE_SMS[2].text },
+      { id: 's3', amount: 240, merchant: 'Uber India', category: 'Transport', paymentMethod: 'UPI', bankName: 'SBI', upiReference: '436129881012', isDebit: true, timestamp: daysAgo(2, 9), rawAlertText: SAMPLE_SMS[1].text },
+      { id: 's4', amount: 799, merchant: 'Jio Fiber', category: 'Bills & Utilities', paymentMethod: 'UPI', bankName: 'HDFC', upiReference: '510928374650', isDebit: true, timestamp: daysAgo(4, 11), rawAlertText: 'Sent Rs.799.00 from HDFC Bank to JIOFIBER@AXIS via UPI Ref 510928374650.' },
+      { id: 's5', amount: 1850, merchant: 'Amazon India', category: 'Shopping', paymentMethod: 'Credit Card', bankName: 'Axis', upiReference: '', isDebit: true, timestamp: daysAgo(5, 21), rawAlertText: 'INR 1,850.00 spent on Axis Bank Credit Card XX4410 at AMAZON INDIA.' }
+    ];
+
+    let state = {
+      transactions: [],
+      selectedCategory: null,
+      search: '',
+      activeTab: 'dashboard',
+      manualDir: 'debit',
+      hasSamples: false
+    };
+
+    let donutChart = null;
+    let barChart = null;
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state.transactions = JSON.parse(raw);
+          state.hasSamples = localStorage.getItem(SAMPLE_FLAG_KEY) === '1';
+          return;
+        }
+      } catch (e) {}
+      state.transactions = INITIAL_SAMPLE_DATA.slice();
+      state.hasSamples = true;
+      saveData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transactions));
+        localStorage.setItem(SAMPLE_FLAG_KEY, state.hasSamples ? '1' : '0');
+      } catch (e) {}
+    }
+
+    function formatINR(num) {
+      return '₹' + Math.round(num).toLocaleString('en-IN');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    function inferCategory(merchant, raw) {
+      const m = (merchant + ' ' + raw).toLowerCase();
+      if (/swiggy|zomato|cafe|coffee|chai|restaurant|domino|pizza|mcdonald|starbucks|kfc/.test(m)) return 'Food & Dining';
+      if (/zepto|blinkit|bigbasket|dmart|instamart|grocery|supermarket|reliance smart/.test(m)) return 'Groceries';
+      if (/uber|ola|rapido|metro|fuel|petrol|diesel|irctc|makemytrip|indigo|fastag/.test(m)) return 'Transport';
+      if (/jio|airtel|vi |bsnl|electricity|torrent|bescom|bill|recharge|gas|wifi|fiber/.test(m)) return 'Bills & Utilities';
+      if (/amazon|flipkart|myntra|ajio|meesho|nykaa|zara|apple store|croma/.test(m)) return 'Shopping';
+      if (/netflix|spotify|bookmyshow|hotstar|prime|pvr|inox|youtube|gaming/.test(m)) return 'Entertainment';
+      if (/apollo|1mg|pharmeasy|hospital|clinic|doctor|medplus|pharmacy/.test(m)) return 'Health';
+      if (/transfer|sent to|self|rent|neft|imps/.test(m)) return 'Transfers';
+      return 'Other';
+    }
+
+    function cleanMerchant(raw) {
+      let s = raw.replace(/@[A-Za-z0-9._-]+/g, '').replace(/\s+(via|on|ref|refno|date|avl|bal).*$/i, '');
+      s = s.replace(/[_.-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!s) return 'Merchant';
+      return s.split(' ').slice(0, 3).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+    }
+
+    function parseIndianSMS(smsText) {
+      const text = (smsText || '').trim();
+      const lower = text.toLowerCase();
+      if (!text) return { ok: false, reason: 'SMS text is empty.' };
+      if (/otp|one time password|verification code|do not share|due date|minimum due/.test(lower)) {
+        return { ok: false, reason: 'Ignored — looks like an OTP or reminder.' };
+      }
+
+      const isDebit = /debited|spent|paid|sent|withdrawn|purchase|transferred/.test(lower);
+      const isCredit = /credited|received|refund|deposited/.test(lower);
+      if (!isDebit && !isCredit) {
+        return { ok: false, reason: 'Ignored — no debit or credit keyword detected.' };
+      }
+
+      const amtMatch = text.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+      const amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
+      if (!amount || amount <= 0) {
+        return { ok: false, reason: 'Could not find a valid ₹ amount in that SMS.' };
+      }
+
+      const banks = ['HDFC', 'ICICI', 'SBI', 'Axis', 'Kotak', 'IDFC', 'PNB', 'BOB', 'IndusInd', 'Yes Bank'];
+      const bankName = banks.find(b => lower.includes(b.toLowerCase())) || 'Bank';
+
+      let paymentMethod = 'NetBanking';
+      if (lower.includes('upi')) paymentMethod = 'UPI';
+      else if (lower.includes('credit card')) paymentMethod = 'Credit Card';
+      else if (lower.includes('debit card') || lower.includes('card')) paymentMethod = 'Debit Card';
+
+      const refMatch = text.match(/(?:ref(?:\s*no\.?)?|utr)[:\s#-]*([A-Za-z0-9]{8,22})/i);
+      const upiReference = refMatch ? refMatch[1] : '';
+
+      const mMatch = text.match(/(?:to|at|from|trf to|vpa)\s+([A-Za-z0-9 &._@/-]{2,34})/i);
+      const merchant = mMatch ? cleanMerchant(mMatch[1]) : (isCredit ? 'Refund / Credit' : 'Merchant');
+
+      const category = inferCategory(merchant, text);
+
+      return {
+        ok: true,
+        tx: {
+          id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          amount,
+          merchant,
+          category,
+          paymentMethod,
+          bankName,
+          upiReference,
+          isDebit: isDebit ? true : !isCredit,
+          timestamp: new Date().toISOString(),
+          rawAlertText: text
+        }
+      };
+    }
+
+    function isDuplicate(tx) {
+      const twoMinAgo = Date.now() - 120000;
+      return state.transactions.some(existing => {
+        if (tx.upiReference && existing.upiReference && existing.upiReference === tx.upiReference) return true;
+        const t = new Date(existing.timestamp).getTime();
+        if (t >= twoMinAgo) {
+          if (tx.rawAlertText && existing.rawAlertText === tx.rawAlertText) return true;
+          if (existing.amount === tx.amount && existing.merchant === tx.merchant && existing.isDebit === tx.isDebit) return true;
+        }
+        return false;
+      });
+    }
+
+    function addTransaction(tx, celebrate = true) {
+      if (state.hasSamples && tx.rawAlertText && !tx.id.startsWith('s')) {
+        // Keep user samples until they choose to clear, just drop the badge
+        state.hasSamples = false;
+      }
+      state.transactions.unshift(tx);
+      saveData();
+      render();
+      if (celebrate && typeof confetti === 'function') {
+        confetti({ particleCount: 45, spread: 60, origin: { y: 0.7 } });
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function animateValue(el, target) {
+      const start = Number(el.dataset.val || 0);
+      el.dataset.val = target;
+      const duration = 420;
+      const startTime = performance.now();
+      function tick(now) {
+        const p = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const current = start + (target - start) * eased;
+        el.textContent = formatINR(current);
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function getFilteredTransactions() {
+      const q = state.search.trim().toLowerCase();
+      return state.transactions.filter(t => {
+        if (state.selectedCategory && t.category !== state.selectedCategory) return false;
+        if (q) {
+          const hay = `${t.merchant} ${t.bankName} ${t.paymentMethod} ${t.category} ${t.upiReference}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderCharts() {
+      const debits = state.transactions.filter(t => t.isDebit);
+      const catTotals = {};
+      debits.forEach(t => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
+      const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+      const donutCtx = document.getElementById('donutChart');
+      if (donutChart) donutChart.destroy();
+      if (entries.length === 0) {
+        donutChart = new Chart(donutCtx, {
+          type: 'doughnut',
+          data: { labels: ['No data'], datasets: [{ data: [1], backgroundColor: ['#e5e7eb'], borderWidth: 0 }] },
+          options: { maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+        });
+      } else {
+        donutChart = new Chart(donutCtx, {
+          type: 'doughnut',
+          data: {
+            labels: entries.map(e => e[0]),
+            datasets: [{
+              data: entries.map(e => e[1]),
+              backgroundColor: entries.map(e => {
+                const c = (CATEGORIES[e[0]] || CATEGORIES['Other']).color;
+                return (!state.selectedCategory || state.selectedCategory === e[0]) ? c : c + '40';
+              }),
+              borderWidth: 2,
+              borderColor: 'transparent',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            maintainAspectRatio: false,
+            cutout: '66%',
+            animation: { duration: 500 },
+            onClick: (_, items) => {
+              if (items.length > 0) {
+                const clicked = entries[items[0].index][0];
+                state.selectedCategory = state.selectedCategory === clicked ? null : clicked;
+                render();
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: { label: ctx => ` ${ctx.label}: ${formatINR(ctx.raw)}` }
+              }
+            }
+          }
+        });
+      }
+
+      // 7-day bar chart
+      const dayLabels = [];
+      const dayValues = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        dayLabels.push(d.toLocaleDateString('en-IN', { weekday: 'short' }));
+        const key = d.toISOString().slice(0, 10);
+        const sum = debits
+          .filter(t => (t.timestamp || '').slice(0, 10) === key)
+          .reduce((s, t) => s + t.amount, 0);
+        dayValues.push(sum);
+      }
+      const barCtx = document.getElementById('barChart');
+      if (barChart) barChart.destroy();
+      barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: dayLabels,
+          datasets: [{
+            data: dayValues,
+            backgroundColor: '#6366f1',
+            hoverBackgroundColor: '#4f46e5',
+            borderRadius: 8,
+            maxBarThickness: 28
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          animation: { duration: 500 },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ` ${formatINR(ctx.raw)}` } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { callback: v => '₹' + v } }
+          }
+        }
+      });
+
+      // Category chips
+      const chipsEl = document.getElementById('categoryChips');
+      chipsEl.innerHTML = entries.map(([cat, total]) => {
+        const meta = CATEGORIES[cat] || CATEGORIES['Other'];
+        const active = state.selectedCategory === cat;
+        return `<button type="button" data-cat="${escapeHtml(cat)}" class="cat-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 ${active ? 'ring-2 ring-indigo-500' : ''}" style="background:${meta.bg};color:${meta.color}">
+          <span>${escapeHtml(cat)}</span>
+          <span class="opacity-75">${formatINR(total)}</span>
+        </button>`;
+      }).join('');
+      chipsEl.querySelectorAll('.cat-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cat = btn.dataset.cat;
+          state.selectedCategory = state.selectedCategory === cat ? null : cat;
+          render();
+        });
+      });
+
+      // Top badge
+      document.getElementById('topCatBadge').textContent = state.selectedCategory || (entries[0] ? `Top: ${entries[0][0]}` : 'No expenses');
+    }
+
+    function renderAnalytics() {
+      const debits = state.transactions.filter(t => t.isDebit);
+      const total = debits.reduce((s, t) => s + t.amount, 0);
+      const avg = debits.length ? total / debits.length : 0;
+      const maxTx = debits.reduce((best, t) => (!best || t.amount > best.amount ? t : best), null);
+
+      document.getElementById('statAvg').textContent = formatINR(avg);
+      document.getElementById('statMax').textContent = maxTx ? formatINR(maxTx.amount) : '₹0';
+      document.getElementById('statMaxMerchant').textContent = maxTx ? `${maxTx.merchant} • ${maxTx.category}` : '—';
+
+      // Payment rail split
+      const byMethod = {};
+      debits.forEach(t => { byMethod[t.paymentMethod] = (byMethod[t.paymentMethod] || 0) + t.amount; });
+      const methodEntries = Object.entries(byMethod).sort((a, b) => b[1] - a[1]);
+      const methodEl = document.getElementById('methodSplit');
+      if (methodEntries.length === 0) {
+        methodEl.innerHTML = '<p class="text-xs text-gray-500 text-muted">No debit transactions yet.</p>';
+      } else {
+        methodEl.innerHTML = methodEntries.map(([m, amt]) => {
+          const pct = total ? Math.round((amt / total) * 100) : 0;
+          return `<div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>${escapeHtml(m)}</span>
+              <span class="tabular-nums">${formatINR(amt)} (${pct}%)</span>
+            </div>
+            <div class="h-2 rounded-full surface-muted bg-gray-100 overflow-hidden">
+              <div class="h-full rounded-full bg-indigo-500 transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      // Insights
+      const insightsEl = document.getElementById('insightsList');
+      if (debits.length === 0) {
+        insightsEl.innerHTML = '<p class="text-gray-500 text-muted">Add or parse a bank SMS alert to unlock live spending insights.</p>';
+      } else {
+        const catMap = {};
+        debits.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
+        const topCat = Object.entries(catMap).sort((a, b) => b[1] - a[1])[0];
+        const upiSum = byMethod['UPI'] || 0;
+        const upiPct = total ? Math.round((upiSum / total) * 100) : 0;
+        insightsEl.innerHTML = `
+          <p class="p-3 rounded-2xl surface-muted bg-gray-50">• <strong>${escapeHtml(topCat[0])}</strong> is your biggest category at <strong>${formatINR(topCat[1])}</strong> (${Math.round((topCat[1] / total) * 100)}% of total spending).</p>
+          <p class="p-3 rounded-2xl surface-muted bg-gray-50">• <strong>${upiPct}%</strong> of your spending (${formatINR(upiSum)}) went through <strong>UPI</strong>.</p>
+          <p class="p-3 rounded-2xl surface-muted bg-gray-50">• Across ${debits.length} expense${debits.length === 1 ? '' : 's'}, your typical payment is <strong>${formatINR(avg)}</strong>.</p>
+        `;
+      }
+    }
+
+    function renderTransactions() {
+      const list = getFilteredTransactions();
+      const txEl = document.getElementById('txList');
+      if (list.length === 0) {
+        txEl.innerHTML = `<div class="surface-card bg-white border border-gray-200/80 rounded-3xl p-8 text-center">
+          <p class="text-sm font-bold mb-1">No matching transactions</p>
+          <p class="text-xs text-gray-500 text-muted">Tap <strong>Parse SMS</strong> to test an Indian UPI alert or add an entry manually.</p>
+        </div>`;
+        return;
+      }
+
+      txEl.innerHTML = list.map((tx, idx) => {
+        const meta = CATEGORIES[tx.category] || CATEGORIES['Other'];
+        const dt = new Date(tx.timestamp);
+        const dateStr = dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+        const timeStr = dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        return `<button type="button" data-id="${escapeHtml(tx.id)}" class="tx-row w-full text-left surface-card bg-white border border-gray-200/80 rounded-2xl p-3.5 flex items-center gap-3 shadow-sm hover:border-indigo-300 active:scale-[0.99] transition animate-card" style="animation-delay:${Math.min(idx * 35, 210)}ms">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style="background:${meta.bg};color:${meta.color}">
+            <i data-lucide="${meta.icon}" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-bold truncate">${escapeHtml(tx.merchant)}</p>
+            <p class="text-[11px] text-gray-500 text-muted truncate">${escapeHtml(tx.bankName)} • ${escapeHtml(tx.paymentMethod)} • ${dateStr}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-sm font-extrabold tabular-nums ${tx.isDebit ? '' : 'text-emerald-500'}">${tx.isDebit ? '-' : '+'}${formatINR(tx.amount)}</p>
+            <p class="text-[10px] text-gray-400">${timeStr}</p>
+          </div>
+        </button>`;
+      }).join('');
+
+      txEl.querySelectorAll('.tx-row').forEach(btn => {
+        btn.addEventListener('click', () => openDetail(btn.dataset.id));
+      });
+    }
+
+    function openDetail(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      const meta = CATEGORIES[tx.category] || CATEGORIES['Other'];
+      const dt = new Date(tx.timestamp).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const content = document.getElementById('detailContent');
+      content.innerHTML = `
+        <div class="flex items-start justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center" style="background:${meta.bg};color:${meta.color}">
+              <i data-lucide="${meta.icon}" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold leading-tight">${escapeHtml(tx.merchant)}</h3>
+              <p class="text-xs text-gray-500 text-muted">${escapeHtml(tx.category)}</p>
+            </div>
+          </div>
+          <button id="closeDetailBtn" type="button" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div class="text-3xl font-extrabold tabular-nums ${tx.isDebit ? '' : 'text-emerald-500'}">
+          ${tx.isDebit ? '-' : '+'}${formatINR(tx.amount)}
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between py-2 border-b surface-border border-gray-100"><span class="text-gray-500 text-muted">Payment Mode</span><span class="font-semibold">${escapeHtml(tx.paymentMethod)}</span></div>
+          <div class="flex justify-between py-2 border-b surface-border border-gray-100"><span class="text-gray-500 text-muted">Bank / App</span><span class="font-semibold">${escapeHtml(tx.bankName)}</span></div>
+          ${tx.upiReference ? `<div class="flex justify-between py-2 border-b surface-border border-gray-100"><span class="text-gray-500 text-muted">UPI Ref / UTR</span><span class="font-mono font-semibold">${escapeHtml(tx.upiReference)}</span></div>` : ''}
+          <div class="flex justify-between py-2 border-b surface-border border-gray-100"><span class="text-gray-500 text-muted">Date & Time</span><span class="font-semibold">${escapeHtml(dt)}</span></div>
+        </div>
+        ${tx.rawAlertText ? `<div class="surface-muted bg-gray-50 rounded-2xl p-3">
+          <p class="text-[10px] font-bold uppercase tracking-wide text-gray-500 text-muted mb-1">Original Bank SMS</p>
+          <p class="text-xs leading-relaxed break-words">${escapeHtml(tx.rawAlertText)}</p>
+        </div>` : ''}
+        <button id="deleteTxBtn" type="button" class="w-full py-3 rounded-2xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">Delete Transaction</button>
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+      lucide.createIcons();
+      document.getElementById('closeDetailBtn').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
+      document.getElementById('deleteTxBtn').addEventListener('click', () => {
+        state.transactions = state.transactions.filter(t => t.id !== id);
+        saveData();
+        document.getElementById('detailModal').classList.add('hidden');
+        render();
+        showToast('Transaction deleted.');
+      });
+    }
+
+    function render() {
+      const filtered = getFilteredTransactions();
+      const totalDebit = filtered.filter(t => t.isDebit).reduce((s, t) => s + t.amount, 0);
+      const totalCredit = filtered.filter(t => !t.isDebit).reduce((s, t) => s + t.amount, 0);
+
+      document.getElementById('heroLabel').textContent = state.selectedCategory || 'Total Spending';
+      animateValue(document.getElementById('heroTotal'), totalDebit);
+      document.getElementById('heroCount').textContent = `${filtered.length} transaction${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('heroCredits').textContent = `+${formatINR(totalCredit)} refunds`;
+      document.getElementById('clearFilterBtn').classList.toggle('hidden', !state.selectedCategory);
+      document.getElementById('sampleBadge').classList.toggle('hidden', !state.hasSamples);
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = `tab-btn py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 text-muted hover:text-gray-900'}`;
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${state.activeTab}`);
+      });
+
+      renderTransactions();
+      renderCharts();
+      renderAnalytics();
+      lucide.createIcons();
+    }
+
+    function handleIncomingUrlSMS() {
+      const params = new URLSearchParams(window.location.search);
+      const sms = params.get('sms');
+      if (!sms) return;
+      const result = parseIndianSMS(sms);
+      if (result.ok) {
+        if (isDuplicate(result.tx)) {
+          showToast('Skipped duplicate bank SMS alert.');
+        } else {
+          addTransaction(result.tx, true);
+          showToast(`Logged ${formatINR(result.tx.amount)} at ${result.tx.merchant} (${result.tx.category})`);
+        }
+      } else {
+        showToast(result.reason);
+      }
+      // Clean URL so refreshing doesn't re-process
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
+    function setupEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      // Clear category filter
+      document.getElementById('clearFilterBtn').addEventListener('click', () => {
+        state.selectedCategory = null;
+        render();
+      });
+
+      // Search
+      document.getElementById('searchInput').addEventListener('input', e => {
+        state.search = e.target.value;
+        renderTransactions();
+        const filtered = getFilteredTransactions();
+        animateValue(document.getElementById('heroTotal'), filtered.filter(t => t.isDebit).reduce((s, t) => s + t.amount, 0));
+        document.getElementById('heroCount').textContent = `${filtered.length} transaction${filtered.length === 1 ? '' : 's'}`;
+        lucide.createIcons();
+      });
+
+      // SMS Modal
+      const smsModal = document.getElementById('smsModal');
+      document.getElementById('openSmsBtn').addEventListener('click', () => {
+        document.getElementById('smsFeedback').classList.add('hidden');
+        smsModal.classList.remove('hidden');
+      });
+      document.getElementById('closeSmsBtn').addEventListener('click', () => smsModal.classList.add('hidden'));
+      smsModal.addEventListener('click', e => { if (e.target === smsModal) smsModal.classList.add('hidden'); });
+
+      // Populate sample SMS buttons
+      const sampleContainer = document.getElementById('sampleSmsBtns');
+      sampleContainer.innerHTML = SAMPLE_SMS.map((s, i) =>
+        `<button type="button" data-idx="${i}" class="sample-sms-btn text-[11px] font-semibold px-2.5 py-1 rounded-full surface-muted bg-gray-100 hover:bg-indigo-100 hover:text-indigo-700 transition">${escapeHtml(s.label)}</button>`
+      ).join('');
+      sampleContainer.querySelectorAll('.sample-sms-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('smsInput').value = SAMPLE_SMS[Number(btn.dataset.idx)].text;
+        });
+      });
+      document.getElementById('smsInput').value = SAMPLE_SMS[0].text;
+
+      document.getElementById('parseSmsSubmit').addEventListener('click', () => {
+        const text = document.getElementById('smsInput').value;
+        const fb = document.getElementById('smsFeedback');
+        const res = parseIndianSMS(text);
+        if (!res.ok) {
+          fb.textContent = res.reason;
+          fb.className = 'text-xs font-semibold rounded-xl px-3 py-2 bg-rose-50 text-rose-600';
+          return;
+        }
+        if (isDuplicate(res.tx)) {
+          fb.textContent = 'Skipped duplicate — this exact transaction was already logged.';
+          fb.className = 'text-xs font-semibold rounded-xl px-3 py-2 bg-amber-50 text-amber-700';
+          return;
+        }
+        addTransaction(res.tx, true);
+        smsModal.classList.add('hidden');
+        state.activeTab = 'dashboard';
+        render();
+        showToast(`${res.tx.isDebit ? 'Logged' : 'Refund'} ${formatINR(res.tx.amount)} • ${res.tx.merchant} (${res.tx.category})`);
+      });
+
+      // Setup Modal
+      const setupModal = document.getElementById('setupModal');
+      document.getElementById('openSetupBtn').addEventListener('click', () => {
+        const base = window.location.protocol.startsWith('http')
+          ? window.location.origin + window.location.pathname
+          : 'https://your-site.netlify.app/';
+        document.getElementById('shortcutUrlPreview').textContent = `${base}?sms=`;
+        setupModal.classList.remove('hidden');
+      });
+      document.getElementById('closeSetupBtn').addEventListener('click', () => setupModal.classList.add('hidden'));
+      setupModal.addEventListener('click', e => { if (e.target === setupModal) setupModal.classList.add('hidden'); });
+      document.getElementById('copyUrlBtn').addEventListener('click', () => {
+        const txt = document.getElementById('shortcutUrlPreview').textContent;
+        const fallback = () => {
+          const ta = document.createElement('textarea');
+          ta.value = txt;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).catch(fallback);
+        } else fallback();
+        showToast('Copied Shortcuts URL prefix!');
+      });
+
+      // Detail modal backdrop
+      document.getElementById('detailModal').addEventListener('click', e => {
+        if (e.target.id === 'detailModal') e.target.classList.add('hidden');
+      });
+
+      // Clear modal
+      const clearModal = document.getElementById('clearModal');
+      document.getElementById('openClearBtn').addEventListener('click', () => clearModal.classList.remove('hidden'));
+      document.getElementById('cancelClearBtn').addEventListener('click', () => clearModal.classList.add('hidden'));
+      document.getElementById('confirmClearBtn').addEventListener('click', () => {
+        state.transactions = [];
+        state.selectedCategory = null;
+        state.hasSamples = false;
+        saveData();
+        clearModal.classList.add('hidden');
+        render();
+        showToast('All transactions cleared.');
+      });
+
+      // CSV Export
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        if (!state.transactions.length) {
+          showToast('No transactions to export.');
+          return;
+        }
+        const header = ['Date', 'Type', 'Amount INR', 'Merchant', 'Category', 'Payment Mode', 'Bank', 'UPI Ref'];
+        const rows = state.transactions.map(t => [
+          new Date(t.timestamp).toISOString(),
+          t.isDebit ? 'Debit' : 'Credit',
+          t.amount,
+          `"${String(t.merchant).replace(/"/g, '""')}"`,
+          `"${t.category}"`,
+          t.paymentMethod,
+          t.bankName,
+          t.upiReference || ''
+        ].join(','));
+        const csv = [header.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'rupeeflow-expenses.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported rupeeflow-expenses.csv');
+      });
+
+      // Manual add form
+      const mCat = document.getElementById('mCategory');
+      mCat.innerHTML = Object.keys(CATEGORIES).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      document.querySelectorAll('.dir-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.manualDir = btn.dataset.dir;
+          document.querySelectorAll('.dir-btn').forEach(b => {
+            const active = b.dataset.dir === state.manualDir;
+            b.className = active
+              ? 'dir-btn py-2 rounded-xl text-xs font-bold bg-white shadow-sm text-gray-900 transition'
+              : 'dir-btn py-2 rounded-xl text-xs font-bold text-gray-500 transition';
+          });
+        });
+      });
+      document.getElementById('manualForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('mAmount').value);
+        const merchant = document.getElementById('mMerchant').value.trim();
+        if (!amount || amount <= 0 || !merchant) return;
+        const tx = {
+          id: 'tx_' + Date.now(),
+          amount,
+          merchant,
+          category: document.getElementById('mCategory').value,
+          paymentMethod: document.getElementById('mMethod').value,
+          bankName: document.getElementById('mBank').value.trim() || 'Bank',
+          upiReference: '',
+          isDebit: state.manualDir === 'debit',
+          timestamp: new Date().toISOString(),
+          rawAlertText: ''
+        };
+        addTransaction(tx, true);
+        e.target.reset();
+        document.getElementById('mBank').value = 'HDFC';
+        state.activeTab = 'dashboard';
+        render();
+        showToast(`Saved ${formatINR(amount)} for ${merchant}`);
+      });
+    }
+
+    loadData();
+    setupEvents();
+    handleIncomingUrlSMS();
+    render();
+  </script>
+</body>
+</html>
